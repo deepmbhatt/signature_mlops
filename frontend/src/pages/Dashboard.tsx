@@ -11,7 +11,10 @@ export function Dashboard() {
   const performance = useQuery({ queryKey: ['performance'], queryFn: () => api<Performance>('/dashboard/performance'), refetchInterval: 30000 })
   const history = useQuery({ queryKey: ['history'], queryFn: () => api<{ items: { created_at: string; total_request_time_ms: number }[] }>('/verifications?limit=100') })
   if (summary.isLoading) return <Spinner />
-  const s = summary.data!
+  if (summary.isError || !summary.data) {
+    return <Card><p className="eyebrow">Operational intelligence</p><h2>Verification overview</h2><p className="denominator">The dashboard could not load summary data. Check the backend URL and CORS settings, then retry.</p></Card>
+  }
+  const s = summary.data
   const chart = [...(history.data?.items ?? [])].reverse().map((item, index) => ({ index: index + 1, latency: Math.round(item.total_request_time_ms) }))
   return <><PageHeader eyebrow="Operational intelligence" title="Verification overview" action={<span className={`drift-pill ${s.current_drift_status}`}>{s.current_drift_status.replaceAll('_', ' ')}</span>} />
     <div className="metric-grid">{[

@@ -1,6 +1,30 @@
 import { supabase } from './supabase'
 
-const baseUrl = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:8000/api/v1'
+const localHosts = new Set(['localhost', '127.0.0.1'])
+
+function resolveBaseUrl() {
+  const configured = (import.meta.env.VITE_API_URL as string | undefined)?.trim()
+
+  if (!configured) {
+    return import.meta.env.DEV ? 'http://localhost:8000/api/v1' : '/api/v1'
+  }
+
+  try {
+    const parsed = new URL(configured, window.location.origin)
+    const runtimeIsLocal = localHosts.has(window.location.hostname)
+    const configuredIsLocal = localHosts.has(parsed.hostname)
+
+    if (!import.meta.env.DEV && configuredIsLocal && !runtimeIsLocal) {
+      return '/api/v1'
+    }
+
+    return parsed.toString().replace(/\/$/, '')
+  } catch {
+    return configured.replace(/\/$/, '')
+  }
+}
+
+const baseUrl = resolveBaseUrl()
 
 export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message) }
