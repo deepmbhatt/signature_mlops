@@ -1,10 +1,10 @@
 from fastapi import Depends, Request
 
-from signature_mlops.backend.app.config import Settings, get_settings
-from signature_mlops.backend.app.domain.ports import ObjectStorage, SignatureRepository
-from signature_mlops.backend.app.infrastructure.auth import AuthContext, current_user
-from signature_mlops.backend.app.infrastructure.memory import InMemoryObjectStorage, InMemoryRepository
-from signature_mlops.backend.app.infrastructure.supabase import SupabaseObjectStorage, SupabaseRepository
+from backend.app.config import Settings, get_settings
+from backend.app.domain.ports import ObjectStorage, SignatureRepository
+from backend.app.infrastructure.auth import AuthContext, current_user
+from backend.app.infrastructure.memory import InMemoryObjectStorage, InMemoryRepository
+from backend.app.infrastructure.supabase import SupabaseObjectStorage, SupabaseRepository
 
 memory_repository = InMemoryRepository()
 memory_storage = InMemoryObjectStorage()

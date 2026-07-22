@@ -3,7 +3,7 @@ from io import BytesIO
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 
-from signature_mlops.backend.app.main import app
+from backend.app.main import app
 
 
 def signature_image() -> bytes:

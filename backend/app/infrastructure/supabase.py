@@ -4,7 +4,7 @@ from uuid import UUID
 
 from supabase import Client, ClientOptions, create_client
 
-from signature_mlops.backend.app.domain.models import Feedback, Person, SignatureSample, VerificationRecord
+from backend.app.domain.models import Feedback, Person, SignatureSample, VerificationRecord
 
 
 def _json(model):

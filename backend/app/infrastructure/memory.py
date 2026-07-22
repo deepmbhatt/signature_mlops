@@ -3,7 +3,7 @@ from __future__ import annotations
 from threading import RLock
 from uuid import UUID
 
-from signature_mlops.backend.app.domain.models import Feedback, Person, SignatureSample, VerificationRecord
+from backend.app.domain.models import Feedback, Person, SignatureSample, VerificationRecord
 
 
 class InMemoryRepository:

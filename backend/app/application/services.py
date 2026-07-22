@@ -11,7 +11,7 @@ from uuid import UUID, uuid4
 
 import numpy as np
 
-from signature_mlops.backend.app.domain.models import (
+from backend.app.domain.models import (
     BatchResult,
     Decision,
     Feedback,
@@ -22,12 +22,12 @@ from signature_mlops.backend.app.domain.models import (
     SignatureSample,
     VerificationRecord,
 )
-from signature_mlops.backend.app.domain.ports import ObjectStorage, SignatureRepository
-from signature_mlops.ml.src.drift import StatisticalDriftDetector
-from signature_mlops.ml.src.embedding import EmbeddingProvider
-from signature_mlops.ml.src.preprocessing import decode_image, processed_png
-from signature_mlops.ml.src.quality import assess_quality
-from signature_mlops.ml.src.verification import MeanTopKDistanceStrategy
+from backend.app.domain.ports import ObjectStorage, SignatureRepository
+from ml.src.drift import StatisticalDriftDetector
+from ml.src.embedding import EmbeddingProvider
+from ml.src.preprocessing import decode_image, processed_png
+from ml.src.quality import assess_quality
+from ml.src.verification import MeanTopKDistanceStrategy
 
 
 class NotFoundError(LookupError):
