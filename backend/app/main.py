@@ -36,6 +36,7 @@ app = FastAPI(title="Signature Verification API", version="0.1.0", lifespan=life
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.origins,
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
