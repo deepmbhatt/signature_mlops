@@ -1,0 +1,11 @@
+{
+  "schema_version": "1.0.0",
+  "model_version": "1.0.0",
+  "distance": "euclidean",
+  "accept_threshold": 0.89712,
+  "reject_threshold": 1.09648,
+  "source": "guard-band around checkpoint verification threshold 0.9968",
+  "calibration_required_before_public_release": true,
+  "targets": {"far": 0.01, "frr": 0.05}
+}
+

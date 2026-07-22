@@ -1,0 +1,7 @@
+flowchart LR
+  Anonymous -->|Login only| Auth
+  Owner -->|Own people, images, events| Data
+  Owner -->|Submit and review own feedback| Review
+  Backend -->|Caller JWT, RLS enforced| Data
+  ServiceRole[Service role] -.->|Never used by browser or request path| Data
+

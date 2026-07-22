@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0.0",
+  "model_version": "1.0.0",
+  "architecture": "resnet18_siamese_triplet",
+  "checkpoint": "best_triplet_model.pt",
+  "checkpoint_bytes": 45446301,
+  "checkpoint_sha256": "a155e9935c4ebffe3bda86d01e92fbf89564f341a3c325837c6750e9e76e5f61",
+  "input_dimensions": [3, 224, 224],
+  "embedding_dimension": 128,
+  "preprocessing_version": "1.0.0",
+  "dataset_version": "dataset-a-writer-disjoint-v1",
+  "distance": "euclidean",
+  "aggregation": {"strategy": "mean_top_k", "k": 3},
+  "git_commit": "populate-in-release-ci",
+  "artifact_repository": "replace-with-your-account/signature-model-v1",
+  "artifact_revision": "replace-with-an-immutable-commit"
+}
+

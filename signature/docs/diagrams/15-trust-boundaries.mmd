@@ -1,0 +1,17 @@
+flowchart TB
+  subgraph Public[Untrusted browser boundary]
+    Browser[React browser]
+  end
+  subgraph Compute[Hugging Face compute boundary]
+    API[JWT validation + FastAPI]
+    Model[Model V1]
+  end
+  subgraph Data[Supabase data boundary]
+    RLS[Postgres RLS]
+    Private[Private object bucket]
+  end
+  Browser -->|JWT / validated files| API
+  API --> Model
+  API -->|Caller JWT| RLS
+  API -->|Caller JWT| Private
+

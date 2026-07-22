@@ -1,0 +1,8 @@
+flowchart TB
+  GitHub[GitHub main] --> Actions[GitHub Actions]
+  Actions --> Vercel[Vercel frontend]
+  Actions --> Space[HF Docker Space :7860]
+  Space --> Supabase[(Supabase Free)]
+  User[Browser] --> Vercel
+  User --> Space
+

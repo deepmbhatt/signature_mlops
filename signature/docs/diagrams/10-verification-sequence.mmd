@@ -1,0 +1,17 @@
+sequenceDiagram
+  actor U as User
+  participant A as API
+  participant S as Supabase
+  participant M as Model V1
+  U->>A: Claimed person + query + JWT
+  A->>S: Load active references
+  A->>A: Quality checks
+  alt valid
+    A->>M: Query embedding
+    A->>A: Mean nearest 3 distances
+    A->>S: Store event and all scores
+  else invalid
+    A->>S: Store invalid-input event
+  end
+  A-->>U: Decision, score, timings, version
+

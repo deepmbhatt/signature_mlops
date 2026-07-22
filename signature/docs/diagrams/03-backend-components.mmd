@@ -1,0 +1,9 @@
+flowchart LR
+  Routes[Thin API routes] --> Enrollment[EnrollmentService]
+  Routes --> Verification[VerificationService]
+  Routes --> Feedback[FeedbackService]
+  Routes --> Dashboard[DashboardService]
+  Enrollment & Verification --> Ports[Repository / Storage / Embedding ports]
+  Feedback & Dashboard --> Ports
+  Ports --> Adapters[Supabase + PyTorch adapters]
+

@@ -1,0 +1,14 @@
+sequenceDiagram
+  actor U as User
+  participant F as React
+  participant A as FastAPI
+  participant S as Supabase
+  participant M as Model V1
+  U->>F: Upload genuine reference
+  F->>A: Multipart + JWT
+  A->>A: Decode, quality, hash
+  A->>S: Store original and processed
+  A->>M: Generate embedding
+  A->>S: Append reference record
+  A-->>F: Enrollment result
+

@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0.0",
+  "model_version": "1.0.0",
+  "dataset_version": "dataset-a-writer-disjoint-v1",
+  "minimum_window": 50,
+  "window_size": 100,
+  "features": {},
+  "embedding": {"centroid": [], "warning_limit": null, "significant_limit": null},
+  "status": "requires_generation",
+  "note": "Run python -m ml.src.evaluate after confirming Dataset A paths."
+}
+

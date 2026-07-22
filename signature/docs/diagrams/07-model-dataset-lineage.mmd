@@ -1,0 +1,10 @@
+flowchart LR
+  A[Dataset A] --> Split[Writer-disjoint split]
+  Split --> Train[Triplet training]
+  Train --> V1[Model V1 1.0.0]
+  Split --> Calibration[Threshold + baseline calibration]
+  Calibration --> V1
+  V1 --> Events[Deployed events]
+  Reviews[Approved reviews] --> Report[Phase 1 report]
+  Events --> Report
+

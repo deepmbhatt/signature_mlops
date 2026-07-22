@@ -1,0 +1,17 @@
+services:
+  api:
+    build: .
+    ports: ["8000:7860"]
+    env_file: backend/.env
+    environment:
+      ENVIRONMENT: development
+      DEV_AUTH_BYPASS: "true"
+      CORS_ORIGINS: http://localhost:5173
+  frontend:
+    build:
+      context: frontend
+      args:
+        VITE_API_URL: http://localhost:8000/api/v1
+    ports: ["5173:80"]
+    depends_on: [api]
+

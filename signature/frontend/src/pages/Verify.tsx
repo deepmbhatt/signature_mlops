@@ -1,0 +1,17 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { api, uploadForm } from '../lib/api'
+import { Card, DecisionBadge, Notice, PageHeader } from '../components'
+import type { Person, Verification } from '../types'
+
+export function Verify() {
+  const people = useQuery({ queryKey: ['people'], queryFn: () => api<{ items: Person[] }>('/persons') })
+  const [personId, setPersonId] = useState(''); const [file, setFile] = useState<File | null>(null); const [result, setResult] = useState<Verification | null>(null)
+  const preview = useMemo(() => file ? URL.createObjectURL(file) : '', [file])
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
+  const verify = useMutation({ mutationFn: () => api<Verification>(`/verifications?person_id=${encodeURIComponent(personId)}`, { method: 'POST', body: uploadForm(file!) }), onSuccess: setResult })
+  const feedback = useMutation({ mutationFn: (correctness: string) => api(`/verifications/${result!.id}/feedback`, { method: 'POST', body: JSON.stringify({ correctness, actual_label: 'unknown' }) }) })
+  return <><PageHeader eyebrow="1:1 identity claim" title="Verify a signature" /><div className="verify-grid"><Card><label>Claimed person<select value={personId} onChange={event => setPersonId(event.target.value)}><option value="">Select a person</option>{people.data?.items.map(person => <option key={person.id} value={person.id}>{person.person_id} — {person.display_name}</option>)}</select></label><label className="dropzone preview"><input type="file" accept="image/png,image/jpeg" onChange={event => { setFile(event.target.files?.[0] ?? null); setResult(null) }} />{preview ? <img src={preview} alt="Signature preview" /> : <><b>Upload query signature</b><span>PNG or JPEG · maximum 5 MB</span></>}</label><button className="button primary full" disabled={!personId || !file || verify.isPending} onClick={() => verify.mutate()}>{verify.isPending ? 'Running quality check and inference…' : 'Verify signature'}</button>{verify.error && <Notice tone="danger">{verify.error.message}</Notice>}</Card>
+    <Card className="result-card">{!result ? <div className="empty-state"><span className="scan-icon">⌁</span><h2>Result appears here</h2><p>Select a person and upload a query signature.</p></div> : <><div className="result-top"><DecisionBadge decision={result.decision}/><span>Model {result.model_version}</span></div><div className="score-ring"><strong>{result.similarity_score == null ? '—' : Math.round(result.similarity_score * 100)}</strong><small>similarity score</small></div><div className="result-stats"><span>Raw distance<b>{result.raw_distance?.toFixed(4) ?? '—'}</b></span><span>References<b>{result.reference_count}</b></span><span>Inference<b>{Math.round(result.inference_time_ms)} ms</b></span><span>Total request<b>{Math.round(result.total_request_time_ms)} ms</b></span></div>{result.quality_features.reason_codes?.length ? <Notice tone="danger">{result.quality_features.reason_codes.join(', ')}</Notice> : null}<p className="disclaimer">A mismatch means non-matching evidence. It is not legal proof of forgery.</p><div className="feedback-row"><span>Was this prediction correct?</span>{['correct', 'incorrect', 'unsure'].map(value => <button key={value} className="button ghost" disabled={feedback.isSuccess} onClick={() => feedback.mutate(value)}>{value}</button>)}</div></>}</Card></div></>
+}
+

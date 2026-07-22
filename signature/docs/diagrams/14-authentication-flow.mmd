@@ -1,0 +1,12 @@
+sequenceDiagram
+  actor U as User
+  participant F as React
+  participant S as Supabase Auth
+  participant A as FastAPI
+  U->>F: Email and password
+  F->>S: signInWithPassword
+  S-->>F: Access/refresh session
+  F->>A: Bearer access token
+  A->>S: Verify signing key and claims
+  A-->>F: Owner-scoped response
+

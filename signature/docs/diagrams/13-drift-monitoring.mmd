@@ -1,0 +1,11 @@
+flowchart TD
+  Baseline[Dataset A statistics] --> Compare
+  Window[Latest 100 valid queries] --> Count{At least 50?}
+  Count -->|No| Insufficient[Insufficient data]
+  Count -->|Yes| Compare[PSI + quality + embedding + scores]
+  Compare --> Significant{PSI >= .25 or 99th breach?}
+  Significant -->|Yes| Red[Significant drift]
+  Significant -->|No| Warning{PSI >= .10 or 95th breach?}
+  Warning -->|Yes| Amber[Warning]
+  Warning -->|No| Stable[Stable]
+

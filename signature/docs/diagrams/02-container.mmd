@@ -1,0 +1,7 @@
+flowchart TB
+  Browser[React on Vercel] -->|Bearer JWT + REST| API[FastAPI Docker Space]
+  Browser -->|Email/password| Auth[Supabase Auth]
+  API --> ML[PyTorch Model V1]
+  API --> DB[(Supabase Postgres)]
+  API --> Storage[(Private Supabase Storage)]
+

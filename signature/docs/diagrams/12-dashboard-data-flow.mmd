@@ -1,0 +1,8 @@
+flowchart LR
+  Events[(Verification events)] --> Summary[Dashboard service]
+  Scores[(Reference scores)] --> Summary
+  Reviews[(Approved reviews)] --> Metrics[Performance metrics]
+  Baseline[(Dataset A baseline)] --> Drift[Drift analysis]
+  Events --> Drift
+  Summary & Metrics & Drift --> UI[React dashboard]
+

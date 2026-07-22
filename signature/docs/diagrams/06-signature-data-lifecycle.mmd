@@ -1,0 +1,8 @@
+flowchart LR
+  Upload --> Validate --> Hash --> Original[Private original]
+  Hash --> Processed[Normalized PNG]
+  Processed --> Embedding[Versioned embedding]
+  Embedding --> Active[Active reference]
+  Active --> Deactivated[Soft deactivated]
+  Original --> Archive[Post-report archive]
+

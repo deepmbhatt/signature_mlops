@@ -1,0 +1,2 @@
+model,threshold_mode,normalized_score_threshold,n_writers,n_queries,n_genuine_queries,n_forged_queries,accuracy,balanced_accuracy,precision_genuine,recall_genuine,f1_genuine,roc_auc,far_forged_accepted,frr_genuine_rejected,mcc,tn,fp,fn,tp
+advanced_writer_normalized,writer_normalized_score,0.22280379805372197,16,46,16,30,0.6086956521739131,0.6416666666666666,0.46153846153846156,0.75,0.5714285714285714,0.6958333333333333,0.4666666666666667,0.25,0.2722178614686481,16,14,4,12

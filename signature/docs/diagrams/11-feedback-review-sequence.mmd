@@ -1,0 +1,12 @@
+sequenceDiagram
+  actor U as User
+  actor R as Reviewer
+  participant A as API
+  participant D as Database
+  U->>A: Correct/incorrect/unsure + label
+  A->>D: Store raw feedback
+  R->>A: Open review queue
+  R->>A: Approve/reject ground truth
+  A->>D: Append review and update status
+  D-->>A: Trusted evaluation set
+

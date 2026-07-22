@@ -1,0 +1,6 @@
+flowchart LR
+  User[Verifier / reviewer] -->|HTTPS| Platform[Signature Verification Platform]
+  Platform -->|Auth, records, private images| Supabase[Supabase]
+  Platform -->|Pinned Model V1| HF[Hugging Face]
+  Platform -->|Metrics and drift evidence| User
+

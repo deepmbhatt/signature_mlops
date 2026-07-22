@@ -1,0 +1,12 @@
+flowchart TD
+  ZIP[Upload ZIP] --> Limits{Size / entry / ratio safe?}
+  Limits -->|No| Reject[Reject archive]
+  Limits -->|Yes| Manifest{manifest.csv valid?}
+  Manifest -->|No| Reject
+  Manifest -->|Yes| Row[For each row]
+  Row --> Path{Safe path and existing person?}
+  Path -->|No| Error[Record row error]
+  Path -->|Yes| Enroll[Run enrollment idempotently]
+  Enroll --> Report[Accepted/rejected report]
+  Error --> Report
+
