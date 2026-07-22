@@ -4,7 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, UploadFile, status
 
-from backend.app.application.services import (
+from signature_mlops.backend.app.application.services import (
     DashboardService,
     EnrollmentService,
     FeedbackService,
@@ -12,11 +12,11 @@ from backend.app.application.services import (
     ValidationError,
     VerificationService,
 )
-from backend.app.config import Settings, get_settings
-from backend.app.dependencies import embedding_provider, repository, storage
-from backend.app.domain.models import FeedbackCreate, FeedbackReviewCreate, PersonCreate
-from backend.app.domain.ports import ObjectStorage, SignatureRepository
-from backend.app.infrastructure.auth import AuthContext, current_user
+from signature_mlops.backend.app.config import Settings, get_settings
+from signature_mlops.backend.app.dependencies import embedding_provider, repository, storage
+from signature_mlops.backend.app.domain.models import FeedbackCreate, FeedbackReviewCreate, PersonCreate
+from signature_mlops.backend.app.domain.ports import ObjectStorage, SignatureRepository
+from signature_mlops.backend.app.infrastructure.auth import AuthContext, current_user
 
 router = APIRouter()
 

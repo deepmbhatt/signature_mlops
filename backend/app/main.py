@@ -8,10 +8,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from backend.app.api import router
-from backend.app.config import get_settings
-from ml.src.embedding import FakeEmbeddingProvider, PyTorchEmbeddingProvider
-from ml.src.model import load_model, seed_everything
+from signature_mlops.backend.app.api import router
+from signature_mlops.backend.app.config import get_settings
+from signature_mlops.ml.src.embedding import FakeEmbeddingProvider, PyTorchEmbeddingProvider
+from signature_mlops.ml.src.model import load_model, seed_everything
 
 settings = get_settings()
 

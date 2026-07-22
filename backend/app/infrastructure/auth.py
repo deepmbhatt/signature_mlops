@@ -7,7 +7,7 @@ import jwt
 from fastapi import Depends, Header, HTTPException, status
 from jwt import PyJWKClient
 
-from backend.app.config import Settings, get_settings
+from signature_mlops.backend.app.config import Settings, get_settings
 
 DEV_USER_ID = UUID("00000000-0000-4000-8000-000000000001")
 

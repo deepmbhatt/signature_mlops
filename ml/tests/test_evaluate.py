@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from ml.src.evaluate import assert_writer_disjoint, calibrate_thresholds
+from signature_mlops.ml.src.evaluate import assert_writer_disjoint, calibrate_thresholds
 
 
 def test_calibration_produces_review_band() -> None:

@@ -1,6 +1,6 @@
 from PIL import Image, ImageDraw
 
-from ml.src.quality import assess_quality
+from signature_mlops.ml.src.quality import assess_quality
 
 
 def test_blank_image_is_invalid() -> None:

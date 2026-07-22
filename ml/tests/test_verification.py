@@ -1,6 +1,6 @@
 import numpy as np
 
-from ml.src.verification import MeanTopKDistanceStrategy
+from signature_mlops.ml.src.verification import MeanTopKDistanceStrategy
 
 
 def test_mean_nearest_three_and_decision() -> None:
