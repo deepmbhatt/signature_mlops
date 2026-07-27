@@ -15,11 +15,19 @@ class SupabaseRepository:
     """Per-request repository; the caller JWT is forwarded so RLS is authoritative."""
 
     def __init__(self, url: str, anon_key: str, access_token: str) -> None:
+        authorization = f"Bearer {access_token}"
+
         self.client: Client = create_client(
-            url, anon_key, options=ClientOptions(auto_refresh_token=False, persist_session=False)
+            url,
+            anon_key,
+            options=ClientOptions(
+                auto_refresh_token=False,
+                persist_session=False,
+                headers={"Authorization": authorization},
+            ),
         )
+
         self.client.postgrest.auth(access_token)
-        self.client.storage._client.headers["Authorization"] = f"Bearer {access_token}"
 
     def create_person(self, person: Person) -> Person:
         row = self.client.table("persons").insert(_json(person)).execute().data[0]
