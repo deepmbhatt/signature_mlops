@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
+from storage3 import SyncStorageClient
 from supabase import Client, ClientOptions, create_client
 
 from backend.app.domain.models import Feedback, Person, SignatureSample, VerificationRecord
@@ -138,8 +139,21 @@ class SupabaseRepository:
 
 
 class SupabaseObjectStorage:
-    def __init__(self, client: Client, bucket: str = "signatures") -> None:
-        self.bucket = client.storage.from_(bucket)
+    def __init__(
+        self,
+        url: str,
+        anon_key: str,
+        access_token: str,
+        bucket: str = "signatures",
+    ) -> None:
+        client = SyncStorageClient(
+            url=f"{url.rstrip('/')}/storage/v1",
+            headers={
+                "apikey": anon_key,
+                "Authorization": f"Bearer {access_token}",
+            },
+        )
+        self.bucket = client.from_(bucket)
 
     def save(self, file: bytes, path: str, content_type: str) -> str:
         self.bucket.upload(path, file, {"content-type": content_type, "upsert": "false"})

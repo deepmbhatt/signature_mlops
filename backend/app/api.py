@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, UploadFile, status
@@ -19,6 +20,7 @@ from backend.app.domain.ports import ObjectStorage, SignatureRepository
 from backend.app.infrastructure.auth import AuthContext, current_user
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 def _translate(exc: Exception) -> HTTPException:
@@ -26,6 +28,7 @@ def _translate(exc: Exception) -> HTTPException:
         return HTTPException(404, str(exc))
     if isinstance(exc, (ValidationError, ValueError)):
         return HTTPException(422, str(exc))
+    logger.exception("Unhandled API request failure", exc_info=exc)
     return HTTPException(500, "The request could not be completed.")
 
 

@@ -18,9 +18,17 @@ def repository(
     return SupabaseRepository(settings.supabase_url, settings.supabase_anon_key, auth.token)
 
 
-def storage(repo: SignatureRepository = Depends(repository)) -> ObjectStorage:
+def storage(
+    auth: AuthContext = Depends(current_user),
+    settings: Settings = Depends(get_settings),
+    repo: SignatureRepository = Depends(repository),
+) -> ObjectStorage:
     if isinstance(repo, SupabaseRepository):
-        return SupabaseObjectStorage(repo.client)
+        return SupabaseObjectStorage(
+            settings.supabase_url,
+            settings.supabase_anon_key,
+            auth.token,
+        )
     return memory_storage
 
 
