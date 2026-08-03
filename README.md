@@ -8,6 +8,11 @@ Phase 2A keeps Model V1 frozen and adds robust, versioned user-adaptive threshol
 profiles. Adaptive decisions run in shadow mode by default so reviewed evidence
 can be compared against the global production decision before promotion.
 
+Phase 2B adds a V1-initialized dynamic-loss training pipeline, leakage-safe four-way
+evaluation on Dataset A and external Dataset B, an automated shadow-release gate,
+and model-versioned reference re-embedding. It is not scientifically complete until
+the real datasets are restored and the generated evidence passes the release gate.
+
 ## Repository map
 
 ```text
@@ -52,7 +57,7 @@ in both environment files and configure Supabase.
 ## Configure Supabase
 
 1. Create a project and apply every file in `database/migrations/` in numeric
-   order in the SQL editor or with the Supabase CLI. Phase 2 requires `0003`.
+   order in the SQL editor or with the Supabase CLI. Phase 2B also requires `0004`.
 2. Enable email/password authentication and create a test account.
 3. Confirm the private `signatures` bucket exists and all tables show RLS enabled.
 4. Put only the project URL and anon key in frontend variables. Never expose the
@@ -86,8 +91,27 @@ ADAPTIVE_MAXIMUM_REJECT_RATIO=1.15
 
 Keep shadow mode enabled until `docs/requirements/phase2_acceptance.md` passes.
 
+## Phase 2B experiment
+
+The complete procedure and current missing-data status are in
+`docs/requirements/phase2b_runbook.md`. Once Dataset A and Dataset B are present:
+
+```bash
+python -m ml.src.train_v2 --config ml/configs/model_v2.yaml --validate-only
+python -m ml.src.train_v2 --config ml/configs/model_v2.yaml
+python -m ml.src.evaluate_v2 --config ml/configs/evaluation_v2.yaml
+python -m ml.src.evaluate_v2 --config ml/configs/evaluation_dataset_b.yaml
+python -m ml.src.release_v2 \
+  --candidate-manifest ml/artifacts/model_v2_manifest.json \
+  --dataset-a-report ml/artifacts/model_v2_four_way_summary.json \
+  --dataset-b-report ml/artifacts/dataset_b_four_way_summary.json
+```
+
+Training produces a candidate, not an active model. Dataset B and the automated release
+gate are mandatory before V2 reference re-embedding or shadow deployment.
+
 ## Deploy
-After deploying `0003`, call `POST /api/v1/verification-profiles/recalculate-eligible`
+After deploying `0003` and `0004`, call `POST /api/v1/verification-profiles/recalculate-eligible`
 once with a signed-in bearer token to backfill people enrolled before Phase 2.
 
 - Backend: create a Docker Hugging Face Space, copy the metadata from

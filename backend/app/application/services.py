@@ -137,6 +137,65 @@ class EnrollmentService:
         return result.model_copy(update={"status": "completed"})
 
 
+class ReferenceReembeddingService:
+    """Idempotently create active-model embeddings without altering V1 references."""
+
+    def __init__(
+        self,
+        repository: SignatureRepository,
+        storage: ObjectStorage,
+        embeddings: EmbeddingProvider,
+        profile_service: ProfileCalibrationService,
+    ) -> None:
+        self.repository = repository
+        self.storage = storage
+        self.embeddings = embeddings
+        self.profile_service = profile_service
+
+    def run(self, owner_id: UUID) -> dict:
+        result: dict = {
+            "model_version": self.profile_service.model_version,
+            "reference_count": 0,
+            "embedded_count": 0,
+            "profile_count": 0,
+            "failures": [],
+        }
+        for person in self.repository.list_persons(owner_id):
+            active = self.repository.list_signatures(owner_id, person.id, active_only=True)
+            result["reference_count"] += len(active)
+            for sample in active:
+                try:
+                    content = self.storage.load(sample.processed_path)
+                    image = decode_image(content)
+                    embedding = self.embeddings.generate(image).astype(float).tolist()
+                    self.repository.save_signature_embedding(
+                        owner_id,
+                        sample.id,
+                        self.profile_service.model_version,
+                        embedding,
+                    )
+                    result["embedded_count"] += 1
+                except Exception as exc:
+                    result["failures"].append(
+                        {
+                            "person_id": str(person.id),
+                            "signature_id": str(sample.id),
+                            "message": str(exc),
+                        }
+                    )
+            versioned = self.repository.list_signature_embeddings(
+                owner_id,
+                person.id,
+                self.profile_service.model_version,
+                active_only=True,
+            )
+            if active and len(versioned) == len(active):
+                self.profile_service.recalculate(owner_id, person.id)
+                result["profile_count"] += 1
+        result["status"] = "completed" if not result["failures"] else "completed_with_errors"
+        return result
+
+
 class VerificationService:
     def __init__(
         self,
@@ -161,9 +220,13 @@ class VerificationService:
         started = time.perf_counter()
         if not self.repository.get_person(owner_id, person_uuid):
             raise NotFoundError("Person was not found.")
-        references = self.repository.list_signatures(owner_id, person_uuid, active_only=True)
+        references = self.repository.list_signature_embeddings(
+            owner_id, person_uuid, self.model_version, active_only=True
+        )
         if not references:
-            raise ValidationError("Enroll at least one active reference before verification.")
+            raise ValidationError(
+                f"No active references are embedded for model {self.model_version}."
+            )
         verification_id = uuid4()
         original_path = f"{owner_id}/queries/{verification_id}/original"
         processed_path = f"{owner_id}/queries/{verification_id}/processed.png"
@@ -289,8 +352,9 @@ class FeedbackService:
 
 
 class DashboardService:
-    def __init__(self, repository: SignatureRepository) -> None:
+    def __init__(self, repository: SignatureRepository, model_version: str = "1.0.0") -> None:
         self.repository = repository
+        self.model_version = model_version
 
     def summary(self, owner_id: UUID) -> dict:
         people = self.repository.list_persons(owner_id)
@@ -307,7 +371,7 @@ class DashboardService:
             ),
             "pending_reviews": sum(item.review_status == "pending" for item in feedback),
             "reviewed_samples": sum(item.review_status == "approved" for item in feedback),
-            "current_model_version": "1.0.0",
+            "current_model_version": self.model_version,
             "current_drift_status": self.drift(owner_id)["status"],
         }
 

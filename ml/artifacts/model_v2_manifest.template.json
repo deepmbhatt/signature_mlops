@@ -1,0 +1,21 @@
+{
+  "schema_version": "2.0.0",
+  "model_version": "2.0.0",
+  "architecture": "resnet18_siamese_dynamic_metric",
+  "checkpoint": "ml/artifacts/model_v2_candidate.pt",
+  "checkpoint_bytes": null,
+  "checkpoint_sha256": null,
+  "initialization_checkpoint": "best_triplet_model.pt",
+  "initialization_checkpoint_sha256": "a155e9935c4ebffe3bda86d01e92fbf89564f341a3c325837c6750e9e76e5f61",
+  "embedding_dimension": 128,
+  "preprocessing_version": "1.0.0",
+  "dataset_version": "dataset-a-writer-disjoint-v2",
+  "dataset_report": null,
+  "best_validation_loss": null,
+  "split_manifests": null,
+  "training_config": null,
+  "runtime": null,
+  "four_way_evaluation": null,
+  "external_dataset_b_evaluation": null,
+  "release_status": "template_not_trained"
+}

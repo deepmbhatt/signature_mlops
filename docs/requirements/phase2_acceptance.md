@@ -52,5 +52,17 @@ outputs are:
 - External Dataset B evaluation without enrollment/query leakage.
 - Four-way comparison: V1/global, V1/adaptive, V2/global, V2/adaptive.
 - Model registry entry and tested rollback to Model V1.
+- V1-initialized dynamic-loss candidate training with controlled hard-negative mining.
+- Independent global calibration for V1 and V2.
+- Repeated 3/5/7/10/all-available-minus-one enrollment experiments.
+- Stratified metrics and global/adaptive disagreement evidence.
+- Checksum-enforced Dataset A/Dataset B shadow-release gate.
+- Versioned reference embeddings with no cross-model fallback.
+- Idempotent owner-scoped V2 reference re-embedding and profile regeneration.
+
+Engineering status: implemented. Scientific status: blocked until Dataset A images and an
+external Dataset B are supplied, trained, evaluated, and accepted by the release gate.
 
 Phase 2 is not scientifically complete until the Phase 2B and Dataset B gates are met.
+The operational sequence is defined in `docs/requirements/phase2b_runbook.md`; evidence
+should be recorded with `docs/requirements/phase2b_report_template.md`.

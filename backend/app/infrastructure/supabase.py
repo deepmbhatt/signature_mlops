@@ -69,6 +69,53 @@ class SupabaseRepository:
             query = query.eq("is_active", True)
         return [SignatureSample.model_validate(row) for row in query.execute().data]
 
+    def list_signature_embeddings(
+        self,
+        owner_id: UUID,
+        person_uuid: UUID,
+        model_version: str,
+        active_only: bool = True,
+    ) -> list[SignatureSample]:
+        samples = self.list_signatures(owner_id, person_uuid, active_only)
+        if not samples:
+            return []
+        rows = (
+            self.client.table("signature_embeddings")
+            .select("signature_id,embedding")
+            .eq("model_version", model_version)
+            .in_("signature_id", [str(sample.id) for sample in samples])
+            .execute()
+            .data
+        )
+        by_signature = {str(row["signature_id"]): row["embedding"] for row in rows}
+        return [
+            sample.model_copy(
+                update={
+                    "embedding": by_signature[str(sample.id)],
+                    "model_version": model_version,
+                }
+            )
+            for sample in samples
+            if str(sample.id) in by_signature
+        ]
+
+    def save_signature_embedding(
+        self,
+        owner_id: UUID,
+        signature_id: UUID,
+        model_version: str,
+        embedding: list[float],
+    ) -> None:
+        self.client.table("signature_embeddings").upsert(
+            {
+                "owner_id": str(owner_id),
+                "signature_id": str(signature_id),
+                "model_version": model_version,
+                "embedding": embedding,
+            },
+            on_conflict="signature_id,model_version",
+        ).execute()
+
     def deactivate_signature(self, owner_id: UUID, signature_id: UUID) -> bool:
         return bool(
             self.client.table("signature_samples")
@@ -222,6 +269,9 @@ class SupabaseObjectStorage:
     def save(self, file: bytes, path: str, content_type: str) -> str:
         self.bucket.upload(path, file, {"content-type": content_type, "upsert": "false"})
         return path
+
+    def load(self, path: str) -> bytes:
+        return self.bucket.download(path)
 
     def signed_url(self, path: str, expires_in: int = 300) -> str:
         return self.bucket.create_signed_url(path, expires_in)["signedURL"]

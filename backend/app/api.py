@@ -16,6 +16,7 @@ from backend.app.application.services import (
     EnrollmentService,
     FeedbackService,
     NotFoundError,
+    ReferenceReembeddingService,
     ValidationError,
     VerificationService,
 )
@@ -85,7 +86,7 @@ def health(settings: Settings = Depends(get_settings)) -> dict:
 def model_info(settings: Settings = Depends(get_settings)) -> dict:
     return {
         "model_version": settings.model_version,
-        "architecture": "resnet18_siamese_triplet",
+        "architecture": settings.model_architecture,
         "embedding_dimension": 128,
         "aggregation": "mean_top_k",
         "top_k": 3,
@@ -276,6 +277,7 @@ async def verify(
             if settings.adaptive_threshold_enabled
             else None,
             settings.model_version,
+            settings.adaptive_shadow_mode,
         ).verify(auth.user_id, person_id, content, content_type)
     except Exception as exc:
         raise _translate(exc) from exc
@@ -350,9 +352,11 @@ def review_feedback(
 
 @router.get("/dashboard/summary")
 def dashboard_summary(
-    auth: AuthContext = Depends(current_user), repo: SignatureRepository = Depends(repository)
+    auth: AuthContext = Depends(current_user),
+    repo: SignatureRepository = Depends(repository),
+    settings: Settings = Depends(get_settings),
 ):
-    return DashboardService(repo).summary(auth.user_id)
+    return DashboardService(repo, settings.model_version).summary(auth.user_id)
 
 
 @router.get("/dashboard/performance")
@@ -398,6 +402,31 @@ def dashboard_profile_quality(
     repo: SignatureRepository = Depends(repository),
 ):
     return DashboardService(repo).profile_quality(auth.user_id)
+
+
+@router.post("/models/{model_version}/reembed-references")
+def reembed_model_references(
+    model_version: str,
+    confirm: bool = Query(False),
+    auth: AuthContext = Depends(current_user),
+    repo: SignatureRepository = Depends(repository),
+    objects: ObjectStorage = Depends(storage),
+    embeddings=Depends(embedding_provider),
+    settings: Settings = Depends(get_settings),
+):
+    if model_version != settings.model_version:
+        raise HTTPException(409, "The requested version is not the loaded backend model.")
+    if not confirm:
+        raise HTTPException(409, "Set confirm=true to start idempotent reference re-embedding.")
+    try:
+        return ReferenceReembeddingService(
+            repo,
+            objects,
+            embeddings,
+            _profile_service(repo, settings),
+        ).run(auth.user_id)
+    except Exception as exc:
+        raise _translate(exc) from exc
 
 
 @router.get("/models/{model_version}/threshold-evaluation")

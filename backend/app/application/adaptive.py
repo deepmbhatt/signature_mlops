@@ -271,19 +271,18 @@ class ProfileCalibrationService:
     def recalculate(self, owner_id: UUID, person_uuid: UUID) -> VerificationProfile:
         if not self.repository.get_person(owner_id, person_uuid):
             raise LookupError("Person was not found.")
-        references = [
-            sample
-            for sample in self.repository.list_signatures(owner_id, person_uuid, active_only=True)
-            if sample.model_version == self.model_version
-        ]
+        references = self.repository.list_signature_embeddings(
+            owner_id, person_uuid, self.model_version, active_only=True
+        )
         if not references:
-            raise ValueError("Enroll at least one active reference before recalibration.")
+            raise ValueError("No active reference has an embedding for the selected model version.")
         impostors = [
             sample.embedding
             for person in self.repository.list_persons(owner_id)
             if person.id != person_uuid
-            for sample in self.repository.list_signatures(owner_id, person.id, active_only=True)
-            if sample.model_version == self.model_version
+            for sample in self.repository.list_signature_embeddings(
+                owner_id, person.id, self.model_version, active_only=True
+            )
         ]
         previous = self.repository.get_verification_profile(
             owner_id, person_uuid, self.model_version

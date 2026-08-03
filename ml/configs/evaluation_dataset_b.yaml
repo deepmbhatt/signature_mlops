@@ -1,0 +1,35 @@
+models:
+  - version: 1.0.0
+    checkpoint: best_triplet_model.pt
+  - version: 2.0.0
+    checkpoint: ml/artifacts/model_v2_candidate.pt
+
+dataset:
+  name: dataset-b-external
+  root: datasets/dataset_b
+  validation_genuine_csv: datasets/dataset_b/calibration_genuine.csv
+  validation_forged_csv: datasets/dataset_b/calibration_forged.csv
+  test_genuine_csv: datasets/dataset_b/test_genuine.csv
+  test_forged_csv: datasets/dataset_b/test_forged.csv
+
+calibration:
+  reference_count: 5
+  repeats: 5
+
+evaluation:
+  reference_counts: [3, 5, 7, 10, all]
+  repeats: 10
+  top_k: 3
+  target_far: 0.01
+  target_frr: 0.05
+  shrinkage_c: 10.0
+  mad_multiplier: 3.0
+  false_accept_weight: 0.7
+  minimum_accept_ratio: 0.65
+  maximum_accept_ratio: 1.15
+  maximum_reject_ratio: 1.15
+  seed: 420
+
+outputs:
+  summary: ml/artifacts/dataset_b_four_way_summary.json
+  trials: ml/artifacts/dataset_b_four_way_trials.csv

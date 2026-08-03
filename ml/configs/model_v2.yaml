@@ -1,0 +1,46 @@
+model:
+  version: 2.0.0
+  architecture: resnet18_siamese_dynamic_metric
+  embedding_dimension: 128
+  image_size: 224
+  initialization_checkpoint: best_triplet_model.pt
+
+dataset:
+  root: .
+  train_genuine_csv: artifacts/train_genuine.csv
+  train_forged_csv: artifacts/train_forged.csv
+  validation_genuine_csv: artifacts/val_genuine.csv
+  validation_forged_csv: artifacts/val_forged.csv
+  test_genuine_csv: artifacts/test_genuine.csv
+  test_forged_csv: artifacts/test_forged.csv
+
+training:
+  seed: 42
+  epochs: 20
+  episodes_per_epoch: 3000
+  validation_episodes: 800
+  batch_size: 12
+  negative_candidates: 4
+  skilled_negative_probability: 0.7
+  learning_rate: 0.00001
+  weight_decay: 0.0001
+  gradient_clip: 5.0
+  num_workers: 0
+
+loss:
+  margin: 0.35
+  positive_boundary: 0.75
+  negative_boundary: 0.95
+  temperature: 0.1
+  metric_weight: 1.0
+  hard_positive_weight: 0.5
+  hard_negative_weight: 1.0
+  regularization_weight: 0.05
+  variance_floor: 0.04
+  warmup_fraction: 0.2
+  dynamic_weighting: true
+
+outputs:
+  checkpoint: ml/artifacts/model_v2_candidate.pt
+  history: ml/artifacts/model_v2_training_history.json
+  manifest: ml/artifacts/model_v2_manifest.json

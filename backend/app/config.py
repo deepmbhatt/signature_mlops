@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     dev_auth_bypass: bool = True
     model_path: str = str(Path(__file__).parents[2] / "best_triplet_model.pt")
     model_version: str = "1.0.0"
+    model_architecture: str = "resnet18_siamese_triplet"
     accept_threshold: float = 0.89712
     reject_threshold: float = 1.09648
     adaptive_threshold_enabled: bool = True

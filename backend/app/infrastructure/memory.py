@@ -11,6 +11,7 @@ class InMemoryRepository:
     def __init__(self) -> None:
         self.people: dict[UUID, Person] = {}
         self.signatures: dict[UUID, SignatureSample] = {}
+        self.signature_embeddings: dict[tuple[UUID, str], list[float]] = {}
         self.profiles: dict[tuple[UUID, UUID, str], VerificationProfile] = {}
         self.verifications: dict[UUID, VerificationRecord] = {}
         self.feedback: dict[UUID, Feedback] = {}
@@ -40,6 +41,7 @@ class InMemoryRepository:
                 for s in self.signatures.values()
             ):
                 raise ValueError("This signature has already been uploaded.")
+            self.signature_embeddings[(sample.id, sample.model_version)] = sample.embedding
             self.signatures[sample.id] = sample
             return sample
 
@@ -53,6 +55,36 @@ class InMemoryRepository:
             and s.person_uuid == person_uuid
             and (s.is_active or not active_only)
         ]
+
+    def list_signature_embeddings(
+        self,
+        owner_id: UUID,
+        person_uuid: UUID,
+        model_version: str,
+        active_only: bool = True,
+    ) -> list[SignatureSample]:
+        result = []
+        for sample in self.list_signatures(owner_id, person_uuid, active_only):
+            embedding = self.signature_embeddings.get((sample.id, model_version))
+            if embedding is not None:
+                result.append(
+                    sample.model_copy(
+                        update={"embedding": embedding, "model_version": model_version}
+                    )
+                )
+        return result
+
+    def save_signature_embedding(
+        self,
+        owner_id: UUID,
+        signature_id: UUID,
+        model_version: str,
+        embedding: list[float],
+    ) -> None:
+        sample = self.signatures.get(signature_id)
+        if not sample or sample.owner_id != owner_id:
+            raise KeyError("Signature was not found.")
+        self.signature_embeddings[(signature_id, model_version)] = embedding
 
     def deactivate_signature(self, owner_id: UUID, signature_id: UUID) -> bool:
         sample = self.signatures.get(signature_id)
@@ -114,6 +146,9 @@ class InMemoryObjectStorage:
     def save(self, file: bytes, path: str, content_type: str) -> str:
         self.objects[path] = file
         return path
+
+    def load(self, path: str) -> bytes:
+        return self.objects[path]
 
     def signed_url(self, path: str, expires_in: int = 300) -> str:
         return f"memory://{path}?expires_in={expires_in}"
