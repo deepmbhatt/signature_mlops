@@ -5,6 +5,7 @@ from uuid import UUID
 from storage3 import SyncStorageClient
 from supabase import Client, ClientOptions, create_client
 
+from backend.app.domain.adaptive import ProfileReferenceSample, VerificationProfile
 from backend.app.domain.models import Feedback, Person, SignatureSample, VerificationRecord
 
 
@@ -76,6 +77,69 @@ class SupabaseRepository:
             .execute()
             .data
         )
+
+    def save_verification_profile(self, profile: VerificationProfile) -> VerificationProfile:
+        payload = _json(profile)
+        references = payload.pop("references")
+        row = self.client.table("verification_profiles").insert(payload).execute().data[0]
+        if references:
+            self.client.table("profile_reference_samples").insert(
+                [
+                    {
+                        "owner_id": str(profile.owner_id),
+                        "profile_id": row["id"],
+                        **reference,
+                    }
+                    for reference in references
+                ]
+            ).execute()
+        row["references"] = references
+        return VerificationProfile.model_validate(row)
+
+    def get_verification_profile(
+        self, owner_id: UUID, person_uuid: UUID, model_version: str
+    ) -> VerificationProfile | None:
+        rows = (
+            self.client.table("verification_profiles")
+            .select("*")
+            .eq("person_uuid", str(person_uuid))
+            .eq("model_version", model_version)
+            .order("profile_version", desc=True)
+            .limit(1)
+            .execute()
+            .data
+        )
+        if not rows:
+            return None
+        references = (
+            self.client.table("profile_reference_samples")
+            .select("signature_sample_id,quality_status,outlier_status")
+            .eq("profile_id", rows[0]["id"])
+            .execute()
+            .data
+        )
+        rows[0]["references"] = [
+            _json(ProfileReferenceSample.model_validate(reference)) for reference in references
+        ]
+        return VerificationProfile.model_validate(rows[0])
+
+    def list_verification_profiles(self, owner_id: UUID) -> list[VerificationProfile]:
+        rows = (
+            self.client.table("verification_profiles")
+            .select(
+                "*,profile_reference_samples(signature_sample_id,quality_status,outlier_status)"
+            )
+            .order("created_at", desc=True)
+            .execute()
+            .data
+        )
+        current: dict[tuple[str, str], VerificationProfile] = {}
+        for row in rows:
+            key = (row["person_uuid"], row["model_version"])
+            if key not in current:
+                row["references"] = row.pop("profile_reference_samples", [])
+                current[key] = VerificationProfile.model_validate(row)
+        return list(current.values())
 
     def add_verification(self, record: VerificationRecord) -> VerificationRecord:
         row = self.client.table("verification_events").insert(_json(record)).execute().data[0]

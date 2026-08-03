@@ -1,0 +1,14 @@
+flowchart TD
+    R[Active approved references] --> Q[Image quality checks]
+    R --> D[Median distance to other references]
+    Q --> W{Warnings?}
+    D --> O{Beyond robust outlier boundary?}
+    W -- Yes --> WN[Quality warning]
+    W -- No --> V[Valid]
+    O -- Yes --> SO[Statistical outlier]
+    O -- No --> IN[Inlier]
+    WN --> A[Administrator review]
+    SO --> A
+    A -- Keep --> K[Remain active and recalibrate]
+    A -- Deactivate --> X[Mark inactive and recalibrate]
+    A -- Never --> N[No automatic deletion]

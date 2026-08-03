@@ -3,7 +3,10 @@ from __future__ import annotations
 from typing import Protocol
 from uuid import UUID
 
+from .adaptive import ThresholdDecision, VerificationProfile
 from .models import Feedback, Person, SignatureSample, VerificationRecord
+
+Embedding = list[float]
 
 
 class SignatureRepository(Protocol):
@@ -15,6 +18,11 @@ class SignatureRepository(Protocol):
         self, owner_id: UUID, person_uuid: UUID, active_only: bool = False
     ) -> list[SignatureSample]: ...
     def deactivate_signature(self, owner_id: UUID, signature_id: UUID) -> bool: ...
+    def save_verification_profile(self, profile: VerificationProfile) -> VerificationProfile: ...
+    def get_verification_profile(
+        self, owner_id: UUID, person_uuid: UUID, model_version: str
+    ) -> VerificationProfile | None: ...
+    def list_verification_profiles(self, owner_id: UUID) -> list[VerificationProfile]: ...
     def add_verification(self, record: VerificationRecord) -> VerificationRecord: ...
     def list_verifications(self, owner_id: UUID) -> list[VerificationRecord]: ...
     def get_verification(
@@ -23,6 +31,25 @@ class SignatureRepository(Protocol):
     def add_feedback(self, feedback: Feedback) -> Feedback: ...
     def list_feedback(self, owner_id: UUID) -> list[Feedback]: ...
     def review_feedback(self, owner_id: UUID, feedback: Feedback) -> Feedback: ...
+
+
+class ThresholdStrategy(Protocol):
+    def resolve(self, profile: VerificationProfile | None, score: float) -> ThresholdDecision: ...
+
+
+class ProfileCalibrator(Protocol):
+    def calibrate(
+        self,
+        owner_id: UUID,
+        person_uuid: UUID,
+        genuine_samples: list[SignatureSample],
+        impostor_embeddings: list[Embedding],
+        previous_version: int = 0,
+    ) -> VerificationProfile: ...
+
+
+class ReferenceAggregationStrategy(Protocol):
+    def aggregate(self, distances: list[float]) -> float: ...
 
 
 class ObjectStorage(Protocol):

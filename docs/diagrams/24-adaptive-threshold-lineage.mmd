@@ -1,0 +1,16 @@
+flowchart LR
+    IMG[Approved reference images] --> Q[Quality features]
+    IMG --> V1[Model V1 artifact]
+    V1 --> EMB[Versioned embeddings]
+    EMB --> PAIR[Genuine pair distances]
+    EMB --> IMP[Impostor distances]
+    Q --> PROFILE[Verification profile version]
+    PAIR --> PROFILE
+    IMP --> PROFILE
+    CFG[Algorithm version and calibration config] --> PROFILE
+    PROFILE --> EVENT[Verification event]
+    QUERY[Query image] --> V1
+    V1 --> EVENT
+    EVENT --> FEEDBACK[Reviewed ground truth]
+    FEEDBACK --> EVAL[Threshold evaluation]
+    PROFILE --> EVAL

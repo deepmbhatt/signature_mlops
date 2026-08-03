@@ -1,6 +1,5 @@
 import numpy as np
 import pytest
-
 from signature_mlops.ml.src.evaluate import assert_writer_disjoint, calibrate_thresholds
 
 

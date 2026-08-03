@@ -1,5 +1,4 @@
 from PIL import Image, ImageDraw
-
 from signature_mlops.ml.src.quality import assess_quality
 
 

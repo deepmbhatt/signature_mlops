@@ -1,0 +1,18 @@
+flowchart TD
+    A[Approved active references] --> B{Active model version only?}
+    B -- No --> X[Controlled invalid-model error]
+    B -- Yes --> C[Quality and outlier assessment]
+    C --> D[All genuine pair distances]
+    C --> E[Same-owner cross-person impostor distances]
+    D --> F[Median MAD mean standard deviation]
+    E --> G[FAR-weighted candidate search]
+    F --> H[Robust personal boundary]
+    G --> I[Bounded personal threshold]
+    H --> I
+    I --> J{At least 3 references?}
+    J -- No --> K[Global fallback profile]
+    J -- Yes --> L[Shrink toward global threshold]
+    L --> M[Confidence-dependent review band]
+    K --> N[Immutable profile version]
+    M --> N
+    N --> O[Reference lineage and warnings]

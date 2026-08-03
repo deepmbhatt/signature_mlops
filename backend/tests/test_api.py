@@ -24,12 +24,25 @@ def test_enrollment_verification_feedback_flow() -> None:
             files={"file": ("reference.png", signature_image(), "image/png")},
         )
         assert enrolled.status_code == 201, enrolled.text
+        profile = client.get(f"/api/v1/persons/{person['id']}/verification-profile")
+        assert profile.status_code == 200, profile.text
+        assert profile.json()["reference_count"] == 1
+        recalculated = client.post(
+            f"/api/v1/persons/{person['id']}/verification-profile/recalculate"
+        )
+        assert recalculated.json()["profile_version"] == 2
         verification = client.post(
             "/api/v1/verifications",
             params={"person_id": person["id"]},
             files={"file": ("query.png", signature_image(), "image/png")},
         )
         assert verification.status_code == 201, verification.text
+        assert verification.json()["threshold_source"] == "global_fallback"
+        assert verification.json()["profile_version"] == 2
+        assert (
+            verification.json()["global_threshold_decision"]
+            == verification.json()["adaptive_threshold_decision"]
+        )
         feedback = client.post(
             f"/api/v1/verifications/{verification.json()['id']}/feedback",
             json={"correctness": "correct", "actual_label": "genuine"},

@@ -1,0 +1,14 @@
+flowchart LR
+    UI[Vercel frontend] --> API[Render FastAPI]
+    API --> ENC[Model V1 encoder]
+    API --> REF[(Supabase references)]
+    API --> PRO[(Versioned profiles)]
+    ENC --> AGG[Mean top-k distance]
+    AGG --> GLOBAL[Global strategy]
+    AGG --> ADAPT[Adaptive strategy]
+    PRO --> ADAPT
+    GLOBAL --> RESPONSE[Production response]
+    GLOBAL --> EVENT[(Verification event)]
+    ADAPT -. shadow only .-> EVENT
+    EVENT --> REVIEW[Reviewed feedback]
+    REVIEW --> DASH[Comparison dashboard]

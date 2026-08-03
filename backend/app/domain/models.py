@@ -43,6 +43,7 @@ class SignatureSample(BaseModel):
     content_hash: str
     quality_features: dict[str, Any]
     embedding: list[float]
+    model_version: str = "1.0.0"
     is_active: bool = True
     created_at: datetime = Field(default_factory=utc_now)
 
@@ -58,6 +59,14 @@ class VerificationRecord(BaseModel):
     raw_distance: float | None = None
     accept_threshold: float
     reject_threshold: float
+    normalized_distance: float | None = None
+    profile_version: int | None = None
+    threshold_source: str = "global_fallback"
+    personalization_weight: float = 0.0
+    profile_confidence: str = "fallback"
+    profile_reference_count: int = 0
+    global_threshold_decision: Decision | None = None
+    adaptive_threshold_decision: Decision | None = None
     reference_count: int
     quality_status: str
     quality_features: dict[str, Any]

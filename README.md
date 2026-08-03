@@ -4,6 +4,10 @@ Phase 1 packages the existing triplet-trained ResNet-18 Siamese encoder as Model
 V1 and provides enrollment, 1:1 verification, human review, monitoring, and
 drift evidence. “No match” is a similarity decision, not legal proof of forgery.
 
+Phase 2A keeps Model V1 frozen and adds robust, versioned user-adaptive threshold
+profiles. Adaptive decisions run in shadow mode by default so reviewed evidence
+can be compared against the global production decision before promotion.
+
 ## Repository map
 
 ```text
@@ -47,8 +51,8 @@ in both environment files and configure Supabase.
 
 ## Configure Supabase
 
-1. Create a project and apply `database/migrations/0001_phase1.sql` in the SQL
-   editor or with the Supabase CLI.
+1. Create a project and apply every file in `database/migrations/` in numeric
+   order in the SQL editor or with the Supabase CLI. Phase 2 requires `0003`.
 2. Enable email/password authentication and create a test account.
 3. Confirm the private `signatures` bucket exists and all tables show RLS enabled.
 4. Put only the project URL and anon key in frontend variables. Never expose the
@@ -66,7 +70,25 @@ Replace provisional threshold values in backend deployment variables only after
 the generated review band satisfies the configured FAR/FRR targets. Generate
 `baseline_statistics.json` from the same frozen Dataset A split.
 
+Phase 2A backend variables have safe defaults and can be overridden on Render:
+
+```text
+ADAPTIVE_THRESHOLD_ENABLED=true
+ADAPTIVE_SHADOW_MODE=true
+ADAPTIVE_MINIMUM_REFERENCES=3
+ADAPTIVE_SHRINKAGE_C=10
+ADAPTIVE_MAD_MULTIPLIER=3
+ADAPTIVE_FALSE_ACCEPT_WEIGHT=0.7
+ADAPTIVE_MINIMUM_ACCEPT_RATIO=0.65
+ADAPTIVE_MAXIMUM_ACCEPT_RATIO=1.15
+ADAPTIVE_MAXIMUM_REJECT_RATIO=1.15
+```
+
+Keep shadow mode enabled until `docs/requirements/phase2_acceptance.md` passes.
+
 ## Deploy
+After deploying `0003`, call `POST /api/v1/verification-profiles/recalculate-eligible`
+once with a signed-in bearer token to backfill people enrolled before Phase 2.
 
 - Backend: create a Docker Hugging Face Space, copy the metadata from
   `infrastructure/huggingface/README.md`, and configure production variables in
@@ -90,5 +112,6 @@ docker build -t signature-api .
 
 The final release gate is in `docs/requirements/phase1_acceptance.md`. Accuracy
 and classification metrics use approved feedback only; the dashboard discloses
-its reviewed denominator and decisive-prediction coverage.
+its reviewed denominator and decisive-prediction coverage. Phase 2 release gates
+are documented in `docs/requirements/phase2_acceptance.md`.
 

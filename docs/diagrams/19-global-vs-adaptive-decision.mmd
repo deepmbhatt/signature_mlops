@@ -1,0 +1,14 @@
+flowchart TD
+    Q[Aggregated query distance] --> G{Global thresholds}
+    Q --> P{Reliable current-model profile?}
+    G --> GD[Global decision]
+    P -- No --> F[Adaptive global fallback]
+    P -- Yes --> Z[Normalize by median and MAD]
+    Z --> A{Adaptive accept and reject thresholds}
+    A --> AD[Adaptive decision]
+    F --> AD
+    GD --> S{Deployment mode}
+    AD --> S
+    S -- Shadow --> PROD[Return global decision]
+    S -- Adaptive production --> APROD[Return adaptive decision]
+    S --> STORE[Store both decisions]

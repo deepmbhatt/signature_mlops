@@ -1,0 +1,19 @@
+flowchart TD
+    D[External Dataset B writers] --> S[Repeated writer-disjoint splits]
+    S --> E[Enrollment subset]
+    S --> G[Held-out genuine queries]
+    S --> I[Forged and impostor queries]
+    E --> P[Build profile without query leakage]
+    P --> C3[3 references]
+    P --> C5[5 references]
+    P --> C7[7 references]
+    P --> C10[10 references]
+    P --> CA[All references]
+    G --> V[Four configuration evaluation]
+    I --> V
+    C3 --> V
+    C5 --> V
+    C7 --> V
+    C10 --> V
+    CA --> V
+    V --> M[FAR FRR EER MCC review rate and latency]

@@ -1,0 +1,28 @@
+sequenceDiagram
+    actor User
+    participant UI as Web application
+    participant API as Verification API
+    participant Quality as Quality service
+    participant Encoder as Model V1 encoder
+    participant Profile as Profile repository
+    participant Global as Global strategy
+    participant Adaptive as Adaptive strategy
+    participant DB as Verification events
+
+    User->>UI: Upload query signature
+    UI->>API: POST /verifications
+    API->>Quality: Validate image
+    Quality-->>API: Valid quality features
+    API->>Encoder: Generate query embedding
+    Encoder-->>API: Embedding
+    API->>Profile: Load current model profile
+    Profile-->>API: Versioned profile or missing
+    par Shadow decisions
+        API->>Global: Resolve global decision
+        Global-->>API: Production decision
+    and
+        API->>Adaptive: Normalize and resolve
+        Adaptive-->>API: Shadow decision and confidence
+    end
+    API->>DB: Store both decisions and profile provenance
+    API-->>UI: Production result with technical details

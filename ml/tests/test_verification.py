@@ -1,5 +1,4 @@
 import numpy as np
-
 from signature_mlops.ml.src.verification import MeanTopKDistanceStrategy
 
 

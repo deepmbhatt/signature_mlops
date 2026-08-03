@@ -3,6 +3,7 @@ from __future__ import annotations
 from threading import RLock
 from uuid import UUID
 
+from backend.app.domain.adaptive import VerificationProfile
 from backend.app.domain.models import Feedback, Person, SignatureSample, VerificationRecord
 
 
@@ -10,6 +11,7 @@ class InMemoryRepository:
     def __init__(self) -> None:
         self.people: dict[UUID, Person] = {}
         self.signatures: dict[UUID, SignatureSample] = {}
+        self.profiles: dict[tuple[UUID, UUID, str], VerificationProfile] = {}
         self.verifications: dict[UUID, VerificationRecord] = {}
         self.feedback: dict[UUID, Feedback] = {}
         self._lock = RLock()
@@ -58,6 +60,23 @@ class InMemoryRepository:
             return False
         self.signatures[signature_id] = sample.model_copy(update={"is_active": False})
         return True
+
+    def save_verification_profile(self, profile: VerificationProfile) -> VerificationProfile:
+        key = (profile.owner_id, profile.person_uuid, profile.model_version)
+        self.profiles[key] = profile
+        return profile
+
+    def get_verification_profile(
+        self, owner_id: UUID, person_uuid: UUID, model_version: str
+    ) -> VerificationProfile | None:
+        return self.profiles.get((owner_id, person_uuid, model_version))
+
+    def list_verification_profiles(self, owner_id: UUID) -> list[VerificationProfile]:
+        return sorted(
+            (profile for profile in self.profiles.values() if profile.owner_id == owner_id),
+            key=lambda profile: profile.created_at,
+            reverse=True,
+        )
 
     def add_verification(self, record: VerificationRecord) -> VerificationRecord:
         self.verifications[record.id] = record

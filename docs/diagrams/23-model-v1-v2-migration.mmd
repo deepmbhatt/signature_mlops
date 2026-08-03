@@ -1,0 +1,15 @@
+flowchart TD
+    A[V1 plus global baseline] --> B[V1 plus adaptive Phase 2A]
+    B --> C{Shadow release gate passed?}
+    C -- No --> B
+    C -- Yes --> D[Promote adaptive strategy]
+    B --> E[Freeze reviewed Phase 1 data]
+    E --> F[Train Model V2 dynamic loss]
+    F --> G[Generate V2 reference embeddings]
+    G --> H[Calibrate V2 global thresholds]
+    G --> I[Generate V2 adaptive profiles]
+    H --> J[Four-way evaluation]
+    I --> J
+    J --> K{V2 release gate passed?}
+    K -- No --> L[Rollback V1 global or adaptive]
+    K -- Yes --> M[Shadow deploy V2]

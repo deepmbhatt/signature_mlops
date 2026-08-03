@@ -5,6 +5,12 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, UploadFile, status
 
+from backend.app.application.adaptive import (
+    AdaptiveThresholdConfig,
+    ProfileCalibrationService,
+    RobustProfileCalibrator,
+    ShrinkageThresholdStrategy,
+)
 from backend.app.application.services import (
     DashboardService,
     EnrollmentService,
@@ -21,6 +27,30 @@ from backend.app.infrastructure.auth import AuthContext, current_user
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+
+
+def _adaptive_config(settings: Settings) -> AdaptiveThresholdConfig:
+    return AdaptiveThresholdConfig(
+        global_accept=settings.accept_threshold,
+        global_reject=settings.reject_threshold,
+        model_version=settings.model_version,
+        minimum_references=settings.adaptive_minimum_references,
+        shrinkage_c=settings.adaptive_shrinkage_c,
+        mad_multiplier=settings.adaptive_mad_multiplier,
+        false_accept_weight=settings.adaptive_false_accept_weight,
+        minimum_accept_ratio=settings.adaptive_minimum_accept_ratio,
+        maximum_accept_ratio=settings.adaptive_maximum_accept_ratio,
+        maximum_reject_ratio=settings.adaptive_maximum_reject_ratio,
+    )
+
+
+def _profile_service(repo: SignatureRepository, settings: Settings) -> ProfileCalibrationService:
+    config = _adaptive_config(settings)
+    return ProfileCalibrationService(
+        repo,
+        RobustProfileCalibrator(config),
+        settings.model_version,
+    )
 
 
 def _translate(exc: Exception) -> HTTPException:
@@ -97,6 +127,69 @@ def get_person(
     return {"person": person, "signatures": repo.list_signatures(auth.user_id, person_id)}
 
 
+@router.get("/persons/{person_id}/verification-profile")
+def verification_profile(
+    person_id: UUID,
+    auth: AuthContext = Depends(current_user),
+    repo: SignatureRepository = Depends(repository),
+    settings: Settings = Depends(get_settings),
+):
+    if not repo.get_person(auth.user_id, person_id):
+        raise HTTPException(404, "Person was not found.")
+    profile = repo.get_verification_profile(auth.user_id, person_id, settings.model_version)
+    if not profile:
+        raise HTTPException(
+            404,
+            "No profile exists for the active model. Recalculate after enrolling references.",
+        )
+    return profile
+
+
+@router.post("/persons/{person_id}/verification-profile/recalculate")
+def recalculate_verification_profile(
+    person_id: UUID,
+    auth: AuthContext = Depends(current_user),
+    repo: SignatureRepository = Depends(repository),
+    settings: Settings = Depends(get_settings),
+):
+    try:
+        return _profile_service(repo, settings).recalculate(auth.user_id, person_id)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.get("/persons/{person_id}/variability")
+def signature_variability(
+    person_id: UUID,
+    auth: AuthContext = Depends(current_user),
+    repo: SignatureRepository = Depends(repository),
+    settings: Settings = Depends(get_settings),
+):
+    if not repo.get_person(auth.user_id, person_id):
+        raise HTTPException(404, "Person was not found.")
+    profile = repo.get_verification_profile(auth.user_id, person_id, settings.model_version)
+    if not profile:
+        return {
+            "status": "missing",
+            "variability_level": "unknown",
+            "outlier_count": 0,
+            "profile": None,
+        }
+    global_accept = settings.accept_threshold
+    ratio = profile.genuine_distance_median / global_accept if global_accept > 0 else 0.0
+    level = "low" if ratio < 0.65 else "high" if ratio > 0.9 else "medium"
+    return {
+        "status": profile.status,
+        "variability_level": level,
+        "outlier_count": sum(
+            reference.outlier_status == "statistical_outlier" for reference in profile.references
+        ),
+        "profile": profile,
+    }
+
+
 @router.post("/persons/{person_id}/signatures", status_code=201)
 async def upload_signature(
     person_id: UUID,
@@ -109,9 +202,9 @@ async def upload_signature(
 ):
     content, content_type = await _read_image(file, settings.max_image_bytes)
     try:
-        return EnrollmentService(repo, objects, embeddings).enroll(
-            auth.user_id, person_id, content, content_type
-        )
+        return EnrollmentService(
+            repo, objects, embeddings, _profile_service(repo, settings)
+        ).enroll(auth.user_id, person_id, content, content_type)
     except Exception as exc:
         raise _translate(exc) from exc
 
@@ -122,11 +215,23 @@ def deactivate_signature(
     active: bool = False,
     auth: AuthContext = Depends(current_user),
     repo: SignatureRepository = Depends(repository),
+    settings: Settings = Depends(get_settings),
 ):
     if active:
-        raise HTTPException(422, "Reactivation is not supported in Phase 1.")
-    if not repo.deactivate_signature(auth.user_id, signature_id):
+        raise HTTPException(422, "Reference reactivation requires a new review.")
+    sample = next(
+        (
+            sample
+            for person in repo.list_persons(auth.user_id)
+            for sample in repo.list_signatures(auth.user_id, person.id)
+            if sample.id == signature_id
+        ),
+        None,
+    )
+    if sample is None or not repo.deactivate_signature(auth.user_id, signature_id):
         raise HTTPException(404, "Signature was not found.")
+    if repo.list_signatures(auth.user_id, sample.person_uuid, active_only=True):
+        _profile_service(repo, settings).recalculate(auth.user_id, sample.person_uuid)
     return {"id": signature_id, "is_active": False}
 
 
@@ -141,7 +246,9 @@ async def batch_enrollment(
 ):
     content = await file.read(settings.max_zip_bytes + 1)
     try:
-        return EnrollmentService(repo, objects, embeddings).import_zip(auth.user_id, content)
+        return EnrollmentService(
+            repo, objects, embeddings, _profile_service(repo, settings)
+        ).import_zip(auth.user_id, content)
     except Exception as exc:
         raise _translate(exc) from exc
 
@@ -160,7 +267,15 @@ async def verify(
     content, content_type = await _read_image(file, settings.max_image_bytes)
     try:
         return VerificationService(
-            repo, objects, embeddings, settings.accept_threshold, settings.reject_threshold
+            repo,
+            objects,
+            embeddings,
+            settings.accept_threshold,
+            settings.reject_threshold,
+            ShrinkageThresholdStrategy(_adaptive_config(settings))
+            if settings.adaptive_threshold_enabled
+            else None,
+            settings.model_version,
         ).verify(auth.user_id, person_id, content, content_type)
     except Exception as exc:
         raise _translate(exc) from exc
@@ -208,9 +323,14 @@ def submit_feedback(
 def review_queue(
     auth: AuthContext = Depends(current_user), repo: SignatureRepository = Depends(repository)
 ):
+    pending = [item for item in repo.list_feedback(auth.user_id) if item.review_status == "pending"]
     return {
         "items": [
-            item for item in repo.list_feedback(auth.user_id) if item.review_status == "pending"
+            {
+                **item.model_dump(mode="json"),
+                "verification": repo.get_verification(auth.user_id, item.verification_id),
+            }
+            for item in pending
         ]
     }
 
@@ -247,3 +367,83 @@ def dashboard_drift(
     auth: AuthContext = Depends(current_user), repo: SignatureRepository = Depends(repository)
 ):
     return DashboardService(repo).drift(auth.user_id)
+
+
+@router.get("/dashboard/adaptive-thresholds")
+def dashboard_adaptive_thresholds(
+    auth: AuthContext = Depends(current_user),
+    repo: SignatureRepository = Depends(repository),
+    settings: Settings = Depends(get_settings),
+):
+    result = DashboardService(repo).adaptive_thresholds(auth.user_id)
+    result["global_threshold"] = settings.accept_threshold
+    result["shadow_mode"] = settings.adaptive_shadow_mode
+    return result
+
+
+@router.get("/dashboard/threshold-comparison")
+def dashboard_threshold_comparison(
+    auth: AuthContext = Depends(current_user),
+    repo: SignatureRepository = Depends(repository),
+    settings: Settings = Depends(get_settings),
+):
+    result = DashboardService(repo).threshold_comparison(auth.user_id)
+    result["mode"] = "shadow" if settings.adaptive_shadow_mode else "adaptive_production"
+    return result
+
+
+@router.get("/dashboard/profile-quality")
+def dashboard_profile_quality(
+    auth: AuthContext = Depends(current_user),
+    repo: SignatureRepository = Depends(repository),
+):
+    return DashboardService(repo).profile_quality(auth.user_id)
+
+
+@router.get("/models/{model_version}/threshold-evaluation")
+def model_threshold_evaluation(
+    model_version: str,
+    auth: AuthContext = Depends(current_user),
+    repo: SignatureRepository = Depends(repository),
+    settings: Settings = Depends(get_settings),
+):
+    if model_version != settings.model_version:
+        raise HTTPException(404, "No threshold evaluation exists for that model version.")
+    comparison = DashboardService(repo).threshold_comparison(auth.user_id)
+    return {
+        "model_version": model_version,
+        "evaluation_dataset": "approved_live_feedback",
+        **comparison,
+    }
+
+
+@router.post("/verification-profiles/recalculate-eligible")
+def recalculate_eligible_profiles(
+    auth: AuthContext = Depends(current_user),
+    repo: SignatureRepository = Depends(repository),
+    settings: Settings = Depends(get_settings),
+):
+    service = _profile_service(repo, settings)
+    recalculated = []
+    skipped = []
+    for person in repo.list_persons(auth.user_id):
+        if not repo.list_signatures(auth.user_id, person.id, active_only=True):
+            skipped.append({"person_uuid": str(person.id), "reason": "no_active_references"})
+            continue
+        try:
+            profile = service.recalculate(auth.user_id, person.id)
+            recalculated.append(
+                {
+                    "person_uuid": str(person.id),
+                    "profile_version": profile.profile_version,
+                    "status": profile.status,
+                }
+            )
+        except ValueError as exc:
+            skipped.append({"person_uuid": str(person.id), "reason": str(exc)})
+    return {
+        "recalculated_count": len(recalculated),
+        "skipped_count": len(skipped),
+        "recalculated": recalculated,
+        "skipped": skipped,
+    }

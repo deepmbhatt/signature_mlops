@@ -1,0 +1,15 @@
+flowchart TD
+    DATA[Reviewed training data] --> SPLIT[Writer-disjoint train validation test]
+    SPLIT --> BATCH[Writer-balanced batches]
+    BATCH --> ENC[Model V2 encoder]
+    ENC --> HP[Hard positive mining]
+    ENC --> HN[Hard negative mining]
+    ENC --> BV[Boundary-near sample weighting]
+    HP --> LOSS[Dynamic combined objective]
+    HN --> LOSS
+    BV --> LOSS
+    SCHED[Epoch and separation schedule] --> LOSS
+    LOSS --> TRAIN[Optimizer and checkpointing]
+    TRAIN --> CAL[Global and adaptive calibration]
+    CAL --> FOUR[Four-way V1/V2 evaluation]
+    FOUR --> REG[Model registry and reproducible manifest]

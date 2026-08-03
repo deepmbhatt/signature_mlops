@@ -11,6 +11,7 @@ from uuid import UUID, uuid4
 
 import numpy as np
 
+from backend.app.application.adaptive import ProfileCalibrationService
 from backend.app.domain.models import (
     BatchResult,
     Decision,
@@ -22,7 +23,7 @@ from backend.app.domain.models import (
     SignatureSample,
     VerificationRecord,
 )
-from backend.app.domain.ports import ObjectStorage, SignatureRepository
+from backend.app.domain.ports import ObjectStorage, SignatureRepository, ThresholdStrategy
 from ml.src.drift import StatisticalDriftDetector
 from ml.src.embedding import EmbeddingProvider
 from ml.src.preprocessing import decode_image, processed_png
@@ -40,9 +41,14 @@ class ValidationError(ValueError):
 
 class EnrollmentService:
     def __init__(
-        self, repository: SignatureRepository, storage: ObjectStorage, embeddings: EmbeddingProvider
+        self,
+        repository: SignatureRepository,
+        storage: ObjectStorage,
+        embeddings: EmbeddingProvider,
+        profile_service: ProfileCalibrationService | None = None,
     ) -> None:
         self.repository, self.storage, self.embeddings = repository, storage, embeddings
+        self.profile_service = profile_service
 
     def create_person(self, owner_id: UUID, payload: PersonCreate) -> Person:
         return self.repository.create_person(Person(owner_id=owner_id, **payload.model_dump()))
@@ -70,8 +76,12 @@ class EnrollmentService:
             content_hash=hashlib.sha256(content).hexdigest(),
             quality_features=quality.to_dict(),
             embedding=self.embeddings.generate(image).tolist(),
+            model_version=self.profile_service.model_version if self.profile_service else "1.0.0",
         )
-        return self.repository.add_signature(sample)
+        saved = self.repository.add_signature(sample)
+        if self.profile_service:
+            self.profile_service.recalculate(owner_id, person_uuid)
+        return saved
 
     def import_zip(self, owner_id: UUID, content: bytes) -> BatchResult:
         if len(content) > 50 * 1024 * 1024:
@@ -135,9 +145,14 @@ class VerificationService:
         embeddings: EmbeddingProvider,
         accept: float,
         reject: float,
+        threshold_strategy: ThresholdStrategy | None = None,
+        model_version: str = "1.0.0",
+        adaptive_shadow_mode: bool = True,
     ) -> None:
         self.repository, self.storage, self.embeddings = repository, storage, embeddings
         self.accept, self.reject = accept, reject
+        self.threshold_strategy = threshold_strategy
+        self.model_version, self.adaptive_shadow_mode = model_version, adaptive_shadow_mode
         self.distance = MeanTopKDistanceStrategy(3)
 
     def verify(
@@ -169,11 +184,14 @@ class VerificationService:
             quality_status=quality.status,
             quality_features=quality.to_dict(),
             preprocessing_time_ms=preprocessing_ms,
+            model_version=self.model_version,
             model_config_snapshot={"aggregation": "mean_top_k", "top_k": 3},
         )
         if quality.status != "valid":
             record = VerificationRecord(
                 decision=Decision.INVALID_INPUT,
+                global_threshold_decision=Decision.INVALID_INPUT,
+                adaptive_threshold_decision=Decision.INVALID_INPUT,
                 total_request_time_ms=(time.perf_counter() - started) * 1000,
                 **base,
             )
@@ -189,6 +207,31 @@ class VerificationService:
             self.accept,
             self.reject,
         )
+        global_decision = Decision(outcome.decision)
+        profile = self.repository.get_verification_profile(
+            owner_id, person_uuid, self.model_version
+        )
+        adaptive = (
+            self.threshold_strategy.resolve(profile, outcome.raw_distance)
+            if self.threshold_strategy
+            else None
+        )
+        use_adaptive = adaptive is not None and not self.adaptive_shadow_mode
+        production_decision = adaptive.decision if use_adaptive else global_decision
+        if use_adaptive:
+            base.update(
+                accept_threshold=adaptive.accept_threshold,
+                reject_threshold=adaptive.reject_threshold,
+                threshold_source=adaptive.threshold_source,
+            )
+        elif adaptive is not None:
+            base.update(
+                threshold_source=(
+                    "global_shadow"
+                    if adaptive.threshold_source == "user_adaptive"
+                    else "global_fallback"
+                )
+            )
         comparison_ms = (time.perf_counter() - comparison_started) * 1000
         inference_ms = embedding_ms + comparison_ms
         scores = [
@@ -196,7 +239,14 @@ class VerificationService:
             for reference, distance in zip(references, outcome.distances, strict=True)
         ]
         record = VerificationRecord(
-            decision=Decision(outcome.decision),
+            decision=production_decision,
+            normalized_distance=adaptive.normalized_distance if adaptive else None,
+            personalization_weight=adaptive.personalization_weight if adaptive else 0.0,
+            profile_confidence=adaptive.profile_confidence if adaptive else "missing",
+            profile_version=adaptive.profile_version if adaptive else None,
+            profile_reference_count=profile.reference_count if profile else 0,
+            global_threshold_decision=global_decision,
+            adaptive_threshold_decision=(adaptive.decision if adaptive else global_decision),
             similarity_score=outcome.similarity_score,
             raw_distance=outcome.raw_distance,
             embedding_time_ms=embedding_ms,
@@ -337,4 +387,107 @@ class DashboardService:
         return {
             "decisions": dict(Counter(event.decision.value for event in events)),
             "items": events,
+        }
+
+    def adaptive_thresholds(self, owner_id: UUID) -> dict:
+        profiles = self.repository.list_verification_profiles(owner_id)
+        return {
+            "profile_count": len(profiles),
+            "ready_count": sum(profile.status == "ready" for profile in profiles),
+            "global_threshold": None,
+            "items": [
+                {
+                    "person_uuid": profile.person_uuid,
+                    "profile_version": profile.profile_version,
+                    "reference_count": profile.reference_count,
+                    "accept_threshold": profile.accept_threshold,
+                    "reject_threshold": profile.reject_threshold,
+                    "personalization_weight": profile.personalization_weight,
+                    "confidence_level": profile.confidence_level,
+                    "genuine_distance_median": profile.genuine_distance_median,
+                    "genuine_distance_mad": profile.genuine_distance_mad,
+                    "created_at": profile.created_at,
+                }
+                for profile in profiles
+            ],
+        }
+
+    def profile_quality(self, owner_id: UUID) -> dict:
+        profiles = self.repository.list_verification_profiles(owner_id)
+        return {
+            "total": len(profiles),
+            "by_confidence": dict(Counter(profile.confidence_level for profile in profiles)),
+            "by_status": dict(Counter(profile.status for profile in profiles)),
+            "outlier_references": sum(
+                reference.outlier_status == "statistical_outlier"
+                for profile in profiles
+                for reference in profile.references
+            ),
+            "quality_warnings": sum(
+                reference.quality_status == "quality_warning"
+                for profile in profiles
+                for reference in profile.references
+            ),
+        }
+
+    @staticmethod
+    def _comparison_metrics(pairs: list[tuple[VerificationRecord, str]], field: str) -> dict:
+        decisions = [(getattr(event, field) or event.decision, label) for event, label in pairs]
+        review_count = sum(decision == Decision.REVIEW_REQUIRED for decision, _ in decisions)
+        decisive = [
+            (decision, label)
+            for decision, label in decisions
+            if decision in {Decision.LIKELY_MATCH, Decision.NO_MATCH}
+        ]
+        tp = sum(
+            decision == Decision.LIKELY_MATCH and label == "genuine" for decision, label in decisive
+        )
+        tn = sum(
+            decision == Decision.NO_MATCH and label == "forged" for decision, label in decisive
+        )
+        fp = sum(
+            decision == Decision.LIKELY_MATCH and label == "forged" for decision, label in decisive
+        )
+        fn = sum(
+            decision == Decision.NO_MATCH and label == "genuine" for decision, label in decisive
+        )
+        total = len(decisive)
+        tpr = tp / (tp + fn) if tp + fn else None
+        tnr = tn / (tn + fp) if tn + fp else None
+        denominator = ((tp + fp) * (tp + fn) * (tn + fp) * (tn + fn)) ** 0.5
+        return {
+            "sample_count": len(decisions),
+            "decisive_count": total,
+            "accuracy": (tp + tn) / total if total else None,
+            "balanced_accuracy": ((tpr + tnr) / 2 if tpr is not None and tnr is not None else None),
+            "mcc": ((tp * tn - fp * fn) / denominator) if denominator else None,
+            "far": fp / (fp + tn) if fp + tn else None,
+            "frr": fn / (fn + tp) if fn + tp else None,
+            "review_rate": review_count / len(decisions) if decisions else None,
+            "false_accepts": fp,
+            "false_rejects": fn,
+        }
+
+    def threshold_comparison(self, owner_id: UUID) -> dict:
+        events = {event.id: event for event in self.repository.list_verifications(owner_id)}
+        reviewed = [
+            (events[feedback.verification_id], feedback.reviewed_label)
+            for feedback in self.repository.list_feedback(owner_id)
+            if feedback.review_status == "approved"
+            and feedback.reviewed_label in {"genuine", "forged"}
+            and feedback.verification_id in events
+        ]
+        disagreements = sum(
+            event.global_threshold_decision is not None
+            and event.adaptive_threshold_decision is not None
+            and event.global_threshold_decision != event.adaptive_threshold_decision
+            for event, _ in reviewed
+        )
+        return {
+            "mode": "shadow",
+            "reviewed_sample_count": len(reviewed),
+            "disagreement_count": disagreements,
+            "disagreement_rate": disagreements / len(reviewed) if reviewed else None,
+            "global": self._comparison_metrics(reviewed, "global_threshold_decision"),
+            "adaptive": self._comparison_metrics(reviewed, "adaptive_threshold_decision"),
         }

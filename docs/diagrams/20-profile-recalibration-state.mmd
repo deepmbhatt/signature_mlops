@@ -1,0 +1,13 @@
+stateDiagram-v2
+    [*] --> Missing
+    Missing --> Insufficient: 1-2 approved references
+    Missing --> Ready: 3+ approved references
+    Insufficient --> Insufficient: reference change
+    Insufficient --> Ready: enough references added
+    Ready --> Ready: approved reference added
+    Ready --> Ready: reference deactivated
+    Ready --> Ready: manual recalculation
+    Ready --> InvalidModel: active encoder changes
+    InvalidModel --> Ready: recalibrated with new embeddings
+    Ready --> Archived: superseded immutable version
+    Insufficient --> Archived: superseded immutable version
